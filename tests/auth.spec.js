@@ -1,38 +1,54 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require("@playwright/test");
 
-test.describe('Login and Register functionality', () => {
+function randomEmail() {
+  return `test${Date.now()}@example.com`;
+}
 
-  test('User can register', async ({ page }) => {
-    await page.goto('https://demo.prestashop.com/');
-    
-    const frame = page.frameLocator('iframe#framelive');
+async function registerNewUser(frame) {
+  const emailValue = randomEmail();
+  const passwordValue = "Test12345!!(";
+  await frame.locator("text=Create account").click();
+  await frame.locator("#field-firstname").fill("Sasa");
+  await frame.locator("#field-lastname").fill("Test");
+  await frame.locator("#field-email").fill(emailValue);
+  await frame.locator("#field-password").fill(passwordValue);
+  await frame.locator('[name="psgdpr"]').click();
+  await frame.locator('[name="customer_privacy"]').click();
+  await frame.locator('[data-link-action="save-customer"]').click();
 
-    await frame.locator('text=Sign in').click();
+  return [emailValue, passwordValue];
+}
 
-    await frame.locator('input[name="email_create"]').fill('testuser123@example.com');
-    await frame.locator('button[name="SubmitCreate"]').click();
+test.describe("PrestaShop Demo Auth Tests", () => {
+  let page;
+  let frame;
+  let email;
+  let password;
 
-    await expect(frame.locator('#account-creation_form')).toBeVisible();
-
-    await frame.locator('#customer_firstname').fill('Test');
-    await frame.locator('#customer_lastname').fill('User');
-    await frame.locator('#passwd').fill('Password123!');
-    await frame.locator('#submitAccount').click();
-
-    await expect(frame.locator('text=My account')).toBeVisible();
+  test.beforeAll("Go to website", async ({ browser }) => {
+    page = await browser.newPage();
+    await page.goto("https://demo.prestashop.com");
+    frame = page.frameLocator("#framelive");
   });
 
-  test('User can login', async ({ page }) => {
-    await page.goto('https://demo.prestashop.com/');
-    const frame = page.frameLocator('iframe#framelive');
+  test("Register new user with random email", async () => {
+    [email, password] = await registerNewUser(frame);
+    const logoutEl = frame.locator(".logout.hidden-sm-down");
+    await expect(logoutEl).toBeVisible({ time: 5000 })
+    await logoutEl.click();
 
-    await frame.locator('text=Sign in').click();
-
-    await frame.locator('#email').fill('testuser123@example.com');
-    await frame.locator('#passwd').fill('Password123!');
-    await frame.locator('#SubmitLogin').click();
-
-    await expect(frame.locator('text=My account')).toBeVisible();
+    console.log(`Registration successful with email: ${email}`);
   });
 
+  test("Login with test credentials", async () => {
+    await frame.locator("text=Sign in").first().click();
+    await frame.locator("#field-email").fill(email);
+    await frame.locator("#field-password").fill(password);
+    await frame.locator("#submit-login").click();
+
+    const logoutEl = frame.locator(".logout.hidden-sm-down");
+    await expect(logoutEl).toBeVisible({ time: 5000 })
+    await logoutEl.click();
+    console.log("Login successful.");
+  });
 });
